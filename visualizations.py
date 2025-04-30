@@ -2,114 +2,111 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import os
 from datetime import datetime
+import seaborn as sns
+import numpy as np
 
-# Helper function to load CSV safely
-def load_csv(file_path, required_columns):
-    if not os.path.exists(file_path):
-        print(f"Error: {file_path} not found.")
+def parse_array_string(s):
+    """Parse string representation of numpy array into actual array"""
+    try:
+        s = s.strip('[]').strip()
+        return np.array([float(x) for x in s.split() if x])
+    except:
         return None
-    data = pd.read_csv(file_path)
-    for column in required_columns:
-        if column not in data.columns:
-            print(f"Error: Missing required column '{column}' in {file_path}.")
+
+def plot_training_metrics():
+    """Plot and save training metrics from CSV files"""
+    def load_csv(file_path, required_columns):
+        if not os.path.exists(file_path):
+            print(f"Error: {file_path} not found.")
             return None
-    if data.empty:
-        print(f"Error: {file_path} is empty.")
-        return None
-    return data
+        data = pd.read_csv(file_path)
+        if required_columns:
+            for column in required_columns:
+                if column not in data.columns:
+                    print(f"Error: Missing required column '{column}' in {file_path}.")
+                    return None
+        if data.empty:
+            print(f"Error: {file_path} is empty.")
+            return None
+        return data
 
-# Helper function to save plot with timestamp
-def save_plot(fig, plot_name):
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    folder = "images"
-    os.makedirs(folder, exist_ok=True)
-    file_path = os.path.join(folder, f"{plot_name}_{timestamp}.png")
-    fig.savefig(file_path)
-    print(f"Plot saved as: {file_path}")
+    # Load all necessary CSVs
+    rewards_data = load_csv("rewards.csv", ["Step", "Reward"])
+    task_allocation_data = load_csv("task_allocation.csv", [])
+    loss_data = load_csv("losses.csv", ["Task_ID", "Loss"])
+    q_values_data = load_csv("q_values.csv", [])
 
-# Load data
-rewards_data = load_csv("rewards.csv", ["Step", "Reward"])
-task_allocation_data = load_csv("task_allocation.csv", [])  # Assuming no specific columns required
-q_values_data = load_csv("q_values.csv", [])  # Assuming no specific columns required
+    if rewards_data is None or task_allocation_data is None or q_values_data is None:
+        print("One or more required files are missing, empty, or invalid. Exiting.")
+        return
 
-# Check if all data is loaded
-if rewards_data is None or task_allocation_data is None or q_values_data is None:
-    print("One or more required files are missing, empty, or invalid. Exiting.")
-    exit()
+    # === Process Q-values ===
+    q_values_matrix = []
 
-# Plot 1: Reward over time with enhancements
-if not rewards_data.empty:
-    fig1 = plt.figure(figsize=(10, 6))
-    
-    # Plot raw rewards
-    plt.plot(rewards_data["Step"], rewards_data["Reward"], label="Reward", color="blue", alpha=0.6)
-    
-    # Calculate and plot moving average
-    window_size = 50  # Adjust window size as needed
-    rewards_data["Moving_Avg"] = rewards_data["Reward"].rolling(window=window_size).mean()
-    #plt.plot(rewards_data["Step"], rewards_data["Moving_Avg"], label=f"{window_size}-Step Moving Average", color="red", linewidth=2)
-    
-    # Highlight maximum reward
-    max_reward = rewards_data["Reward"].max()
-    max_step = rewards_data.loc[rewards_data["Reward"].idxmax(), "Step"]
-    plt.scatter(max_step, max_reward, color="green", label=f"Max Reward: {max_reward:.2f} at Step {max_step}", zorder=5)
-    plt.annotate(f"Max Reward\n{max_reward:.2f}", (max_step, max_reward), textcoords="offset points", xytext=(-50, 10), arrowprops=dict(arrowstyle="->", color="green"))
+    for index, row in q_values_data.iterrows():
+        combined_qs = None
+        for col in row:
+            q_array = parse_array_string(col)
+            if q_array is not None:
+                combined_qs = q_array
+                break  # Take only one array per row (assuming one vector per row)
+        if combined_qs is not None:
+            q_values_matrix.append(combined_qs)
 
-    # Add labels, title, and legend
-    plt.xlabel("Step", fontsize=12)
-    plt.ylabel("Reward", fontsize=12)
-    plt.title("Reward Over Time with Moving Average", fontsize=14)
-    plt.legend(fontsize=10)
-    plt.grid(True, linestyle="--", alpha=0.7)
-    plt.tight_layout()
-    
-    # Display and save the plot
-    plt.show()
-    save_plot(fig1, "Reward_Over_Time_Enhanced")
-else:
-    print("No data available for 'Reward Over Time' plot.")
+    if not q_values_matrix:
+        print("No valid Q-values parsed.")
+        return
 
-# Plot 2: Task allocation histogram
-if not task_allocation_data.empty:
-    fig2 = plt.figure(figsize=(6, 4))
-    task_allocation_data.sum().plot(kind="bar", color="orange")
-    plt.xlabel("Fog Nodes")
-    plt.ylabel("Number of Tasks Allocated")
-    plt.title("Task Allocation Histogram")
-    plt.grid(axis="y")
-    plt.show()  # Display the plot
-    save_plot(fig2, "Task_Allocation_Histogram")
-else:
-    print("No data available for 'Task Allocation Histogram' plot.")
+    q_values_matrix = np.array(q_values_matrix)  # shape: (timesteps, nodes)
+    num_nodes = q_values_matrix.shape[1]
 
-# Plot 3: Q-value distribution
-if not q_values_data.empty:
-    fig3 = plt.figure(figsize=(6, 4))
-    q_values_data.boxplot()
-    plt.xlabel("Fog Nodes")
-    plt.ylabel("Q-Values")
-    plt.title("Q-Value Distribution")
-    plt.grid(True)
-    plt.show()  # Display the plot
-    save_plot(fig3, "Q_Value_Distribution")
-else:
-    print("No data available for 'Q-Value Distribution' plot.")
+    # === Plotting ===
+    fig, axs = plt.subplots(2, 2, figsize=(15, 10))
 
-# Plot 4: Reward after step 100
-if not rewards_data.empty:
-    rewards_after_100 = rewards_data[rewards_data["Step"] > 100]
-    if not rewards_after_100.empty:
-        fig4 = plt.figure(figsize=(10, 6))
-        plt.plot(rewards_after_100["Step"], rewards_after_100["Reward"], label="Reward (Step > 100)", color="purple", alpha=0.8)
-        plt.xlabel("Step", fontsize=12)
-        plt.ylabel("Reward", fontsize=12)
-        plt.title("Reward Over Time (After Step 100)", fontsize=14)
-        plt.legend(fontsize=10)
-        plt.grid(True, linestyle="--", alpha=0.7)
-        plt.tight_layout()
-        plt.show()  # Display the plot
-        save_plot(fig4, "Reward_After_Step_100")
+    # Q-values Boxplot (distribution over time for each node)
+    axs[0, 0].set_title('Q-Values Distribution by Node')
+    axs[0, 0].boxplot(
+        [q_values_matrix[:, i] for i in range(num_nodes)],
+        notch=True,
+        patch_artist=True,
+        medianprops=dict(color="black", linewidth=1.5),
+        flierprops=dict(marker='o', markerfacecolor='gray', markersize=4),
+        boxprops=dict(facecolor='lightblue', color='black'),
+        whiskerprops=dict(color='black'),
+        capprops=dict(color='black')
+    )
+    axs[0, 0].set_xticklabels([f'Node {i}' for i in range(num_nodes)], rotation=45, ha='right')
+    axs[0, 0].yaxis.grid(True, linestyle='--', alpha=0.7)
+    axs[0, 0].set_ylabel('Q-Value')
+
+    # Rewards Plot
+    axs[0, 1].plot(rewards_data['Step'], rewards_data['Reward'])
+    axs[0, 1].set_title('Rewards over Time')
+    axs[0, 1].set_xlabel('Step')
+    axs[0, 1].set_ylabel('Reward')
+
+    # Loss Plot
+    if loss_data is not None:
+        axs[1, 0].plot(loss_data['Task_ID'], loss_data['Loss'])
+        axs[1, 0].set_title('Loss over Tasks')
+        axs[1, 0].set_xlabel('Task ID')
+        axs[1, 0].set_ylabel('Loss')
     else:
-        print("No data available for steps greater than 100.")
-else:
-    print("No data available for 'Reward After Step 100' plot.")
+        axs[1, 0].text(0.5, 0.5, 'Loss data not available',
+                      horizontalalignment='center', verticalalignment='center')
+
+    # Final Task Allocation Plot
+    task_allocation_data.iloc[-1].plot(kind='bar', ax=axs[1, 1])
+    axs[1, 1].set_title('Final Task Allocation by Node')
+    axs[1, 1].set_xlabel('Node')
+    axs[1, 1].set_ylabel('Number of Tasks')
+
+    plt.tight_layout()
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    save_path = f'training_metrics_{timestamp}.png'
+    plt.savefig(save_path)
+    print(f"Plot saved as: {save_path}")
+    plt.close()
+
+if __name__ == "__main__":
+    plot_training_metrics()
