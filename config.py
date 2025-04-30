@@ -1,0 +1,11 @@
+BANDWIDTH = 10e6  # Hz
+TRANSMISSION_POWER = 1  # Watts
+CHANNEL_GAIN = 1e-3
+NOISE = 1e-9  # Watts
+FOG_CPU_CLOCK_SPEED = 2.5e9  # Hz
+IPC = 2  # Instructions per cycle
+NUM_CORES = 4
+OVERHEAD = 1e6  # Cycles
+SPEED_OF_LIGHT = 3e8  # m/s
+UNIT_ENERGY = 0.5  # Joules
+THETA = 0.01  # Reliability decay factor
