@@ -2,8 +2,8 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.optim as optim
-import csv  # Import CSV module
-from collections import deque  # Move import to top
+import csv  
+from collections import deque  
 from utils.logger import log
 from models.delay_model import calculate_total_delay
 from models.reliability_model import calculate_total_reliability
@@ -16,11 +16,11 @@ class DQNLSTM(nn.Module):
     def __init__(self, input_dim, hidden_dim, output_dim):
         super(DQNLSTM, self).__init__()
         self.lstm = nn.LSTM(input_dim, hidden_dim, batch_first=True)
-        self.fc = nn.Linear(hidden_dim, output_dim)  # outputs num_actions Q-values
+        self.fc = nn.Linear(hidden_dim, output_dim)  # outputs 
         self.output_dim = output_dim
 
     def forward(self, x):
-        # Ensure input is [batch_size, sequence_length, input_dim]
+        
         if len(x.shape) == 2:
             x = x.unsqueeze(1)  # Add sequence dimension
         elif len(x.shape) == 1:
@@ -65,6 +65,10 @@ class DRLAgent:
         self.count = 0
         self.decay = 0.99  # Decay factor for running statistics
 
+        # Add selection counters
+        self.random_selections = 0
+        self.qvalue_selections = 0
+
     def initialize_model(self, state_space, fog_nodes):
         """Initialize model with correct dimensions from actual data"""
         if self.initialized:
@@ -75,7 +79,7 @@ class DRLAgent:
         # Get output dimension from number of fog nodes
         output_dim = len(fog_nodes)
         
-        log(f"Initializing model with input_dim={input_dim}, hidden_dim={self.hidden_dim}, output_dim={output_dim}")
+        #log(f"Initializing model with input_dim={input_dim}, hidden_dim={self.hidden_dim}, output_dim={output_dim}")
         
         # Initialize device
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -146,7 +150,7 @@ class DRLAgent:
         return (state - self.running_mean) / (np.sqrt(self.running_var) + 1e-8)
 
     def schedule_task(self, state_space, fog_nodes, task):
-        log(f"Raw State Space: {state_space}")
+        #log(f"Raw State Space: {state_space}")
 
         # Initialize model if not already done
         if not self.initialized:
@@ -169,7 +173,7 @@ class DRLAgent:
         
         # Normalize using running statistics
         normalized_state_space = self.normalize_state(raw_state_space)
-        log(f"Normalized State Space (Running Stats): {normalized_state_space}")
+        #log(f"Normalized State Space (Running Stats): {normalized_state_space}")
 
         # Use normalized state for action selection
         state_tensor = torch.tensor(normalized_state_space, dtype=torch.float32, device=self.device)
@@ -185,13 +189,24 @@ class DRLAgent:
             writer = csv.writer(file)
             writer.writerow(q_values)
 
-        log(f"Q-Values: {q_values}")
+        #log(f"Q-Values: {q_values}")
 
-        # Epsilon-greedy policy with current epsilon value
+        # Epsilon-greedy policy with counters
         if np.random.rand() < self.epsilon:
             selected_node_index = np.random.randint(len(fog_nodes))
+            self.random_selections += 1
+            log(f"Randomly selected node index: {selected_node_index} (Total random selections: {self.random_selections})")
         else:
-            selected_node_index = int(np.argmax(q_values))  # Convert to Python int
+            selected_node_index = int(np.argmax(q_values))
+            self.qvalue_selections += 1
+            log(f"Selected node index based on Q-values: {selected_node_index} (Total Q-value selections: {self.qvalue_selections})")
+            
+        # Add total selection logging
+        log(f"Selection stats - Random: {self.random_selections}, Q-value based: {self.qvalue_selections}, Total: {self.random_selections + self.qvalue_selections}")
+        
+        # Decay epsilon after selection
+        self.epsilon = max(self.epsilon * self.epsilon_decay, self.epsilon_min)
+        log(f"Epsilon decayed to: {self.epsilon}")
 
         # Validate selected index
         if selected_node_index < 0 or selected_node_index >= len(fog_nodes):
@@ -379,7 +394,7 @@ class DRLAgent:
         state_action_values = q_values.gather(1, actions)  # Shape: [batch_size, 1]
 
         # Debugging logs for Q-values
-        log(f"State-Action Q-Values: {state_action_values}")
+        #log(f"State-Action Q-Values: {state_action_values}")
 
         # Compute target Q-values with proper detachment
         with torch.no_grad():  # Ensure no gradients flow through target network
@@ -419,6 +434,6 @@ class DRLAgent:
         # This ensures first update at step 100 rather than step 0
         if (self.steps + 1) % self.update_target_steps == 0:
             self.target_model.load_state_dict(self.model.state_dict())
-            log(f"Target network updated at step {self.steps + 1}")
+            #log(f"Target network updated at step {self.steps + 1}")
 
 
