@@ -1,0 +1,36 @@
+# Minimal compose wrapper around the reproducibility image.
+#
+# Two services:
+#   - bench:  run the P7 multi-seed sweep and dump results to ./runs
+#   - test:   run the unit-test suite inside the container
+#
+# Usage:
+#   docker compose -f deploy/docker-compose.yml run --rm bench
+#   docker compose -f deploy/docker-compose.yml run --rm test
+#
+# NOTE (P5 scope): we do NOT model multi-node fog topologies with docker-compose;
+# that was the FogBus2-style deployment user explicitly descoped. This file
+# exists purely to pin the reproducibility harness.
+
+version: "3.9"
+
+services:
+  bench:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: drllstm-fog:repro
+    volumes:
+      # Persist benchmark outputs on the host so results survive container exit.
+      - ../runs:/app/runs
+    environment:
+      PYTHONHASHSEED: "0"
+      MPLBACKEND: "Agg"
+    # Default CMD (see Dockerfile) runs bench.compare; override here as needed.
+
+  test:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: drllstm-fog:repro
+    command: ["python", "-m", "pytest", "-q"]

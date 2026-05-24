@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Run artifacts
+runs/
+logger.log
+*.log
+
+# Root-level legacy CSV dumps (now written under runs/<timestamp>/)
+/q_values.csv
+/losses.csv
+/rewards.csv
+/task_allocation.csv
+
+# Root-level plot dumps
+/loss_plot*.png
+/training_metrics_*.png
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Data / large inputs (keep PDF deliberately)
+!*.pdf

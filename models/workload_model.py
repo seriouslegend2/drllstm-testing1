@@ -2,6 +2,7 @@ import math
 from config import UNIT_ENERGY, BANDWIDTH, TRANSMISSION_POWER, CHANNEL_GAIN, NOISE
 from models.delay_model import calculate_processing_time, calculate_transmission_time
 
+
 def calculate_workload(task, fog_node):
     """
     Calculate the workload for a fog node based on processing time, transmission time, and energy consumption.
@@ -13,11 +14,13 @@ def calculate_workload(task, fog_node):
     # Calculate processing time and transmission time
     processing_time = calculate_processing_time(task, fog_node)
     transmission_time = calculate_transmission_time(task, fog_node)
-    print(f"Processing Time: {processing_time}, Transmission Time: {transmission_time}")
 
     # Calculate workload as energy consumption
-    workload = (processing_time * UNIT_ENERGY_PROCESSING) + (transmission_time * UNIT_ENERGY_TRANSMISSION)
+    workload = (processing_time * UNIT_ENERGY_PROCESSING) + (
+        transmission_time * UNIT_ENERGY_TRANSMISSION
+    )
     return workload
+
 
 def calculate_average_energy(tasks, fog_node):
     """
@@ -28,6 +31,7 @@ def calculate_average_energy(tasks, fog_node):
     total_energy = sum(calculate_workload(task, fog_node) for task in tasks)
     return total_energy / len(tasks)
 
+
 def calculate_ewl(tasks_by_node):
     """
     Calculate the Energy Workload Level (EWL) for all fog nodes.
@@ -36,5 +40,7 @@ def calculate_ewl(tasks_by_node):
     ewl = 0
     for fog_node, tasks in tasks_by_node.items():
         avg_energy = calculate_average_energy(tasks, fog_node)
-        ewl += sum(abs(calculate_workload(task, fog_node) - avg_energy) for task in tasks)
+        ewl += sum(
+            abs(calculate_workload(task, fog_node) - avg_energy) for task in tasks
+        )
     return ewl

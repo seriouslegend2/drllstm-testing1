@@ -1,0 +1,10 @@
+# Core runtime
+numpy>=1.24,<3
+torch>=2.1,<3
+
+# Plotting / analysis
+matplotlib>=3.7,<4
+pandas>=2.0,<3
+
+# Testing
+pytest>=7.4,<9
